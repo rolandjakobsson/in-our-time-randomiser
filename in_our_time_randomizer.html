@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Our Time — Random Episode Picker</title>
+<style>
+:root{color-scheme:dark;--bg:#10131b;--panel:#191f2b;--panel2:#202838;--text:#f5f3ed;--muted:#b7c0cf;--accent:#d8a7ff;--line:#394356;--good:#9be3bf}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 15% 0%,#29213a 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+main{max-width:900px;margin:auto;padding:32px 20px 64px}.eyebrow{text-transform:uppercase;letter-spacing:.16em;color:var(--accent);font-size:.78rem;font-weight:750}
+h1{font-size:clamp(2rem,6vw,3.7rem);line-height:1.03;letter-spacing:-.04em;margin:.45rem 0 1rem}p{color:var(--muted)}.intro{font-size:1.08rem;max-width:680px}
+.panel{background:rgba(25,31,43,.94);border:1px solid var(--line);border-radius:22px;padding:22px;margin-top:22px;box-shadow:0 18px 55px #0002}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px}label{display:block;color:var(--muted);font-size:.88rem;margin-bottom:6px}
+select,input,button{font:inherit;border-radius:12px;border:1px solid var(--line);padding:12px;background:var(--panel2);color:var(--text);width:100%}
+button{cursor:pointer;font-weight:750;transition:transform .12s,filter .12s}button:hover{filter:brightness(1.12)}button:active{transform:scale(.99)}button.primary{background:var(--accent);color:#201329;border:0;font-size:1.05rem;padding:15px}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.actions button{flex:1;min-width:150px}
+.card{min-height:235px;display:flex;flex-direction:column;justify-content:center}.tag{display:inline-flex;align-self:flex-start;border:1px solid #745d91;color:var(--accent);border-radius:999px;padding:4px 10px;font-size:.8rem;font-weight:700;margin-bottom:12px}
+#episodeTitle{font-size:clamp(1.6rem,4vw,2.5rem);line-height:1.15;margin:0 0 10px}#episodeMeta{font-size:.92rem}a{color:var(--accent)}.episode-link{display:inline-flex;align-items:center;gap:8px;margin-top:14px;text-decoration:none;background:#342645;border:1px solid #70528d;border-radius:12px;padding:12px 16px;font-weight:700;align-self:flex-start}
+.status{display:flex;align-items:center;gap:9px;font-size:.9rem;color:var(--muted)}.dot{width:9px;height:9px;border-radius:50%;background:#e8bb6b;flex:none}.dot.ok{background:var(--good)}.dot.bad{background:#ff8d91}
+.small{font-size:.83rem}.stats{display:flex;gap:16px;flex-wrap:wrap;margin-top:12px}.stat{background:#111722;border-radius:12px;padding:10px 13px;color:var(--muted);font-size:.85rem}.stat strong{display:block;color:var(--text);font-size:1.1rem}
+details{margin-top:16px;color:var(--muted)}summary{cursor:pointer;color:var(--text);font-weight:650}.history{padding-left:20px}.history li{margin:8px 0}.history a{margin-left:6px}
+.check{display:flex;align-items:center;gap:9px;margin-top:12px}.check input{width:auto;accent-color:var(--accent)}
+footer{margin-top:24px;color:var(--muted);font-size:.82rem}code{color:#f0d4ff}
+@media(max-width:520px){main{padding:24px 14px 44px}.panel{padding:17px;border-radius:17px}.actions{flex-direction:column}}
+</style>
+</head>
+<body>
+<main>
+  <div class="eyebrow">BBC Radio 4 · Archive explorer</div>
+  <h1>In Our Time<br>Randomizer</h1>
+  <p class="intro">Let more than a thousand conversations about history, science, philosophy, religion and culture choose your next listening session.</p>
+
+  <section class="panel">
+    <div class="status" aria-live="polite"><span class="dot" id="dot"></span><span id="status">Loading the episode catalogue…</span></div>
+    <div class="stats">
+      <div class="stat"><strong id="total">—</strong>catalogue entries loaded</div>
+      <div class="stat"><strong id="remaining">—</strong>not yet picked (this browser)</div>
+    </div>
+    <div class="controls" style="margin-top:20px">
+      <div><label for="topic">Topic</label><select id="topic">
+        <option value="All">All topics</option><option>Science</option><option>History</option><option>Philosophy</option><option>Religion</option><option>Culture & literature</option><option>Society & politics</option>
+      </select></div>
+      <div><label for="era">Broadcast period</label><select id="era"><option value="All">Any year</option><option value="1998-2009">1998–2009</option><option value="2010-2019">2010–2019</option><option value="2020-2026">2020–2026</option></select></div>
+    </div>
+    <label class="check"><input type="checkbox" id="noRepeat" checked> Avoid episodes I’ve already picked</label>
+    <div class="actions"><button class="primary" id="pick" disabled>↻ Pick a random episode</button><button id="reset">Reset picked history</button></div>
+  </section>
+
+  <section class="panel card" aria-live="polite" aria-atomic="true">
+    <span class="tag" id="episodeTag">READY WHEN YOU ARE</span>
+    <h2 id="episodeTitle">Your next rabbit hole awaits.</h2>
+    <p id="episodeDescription">Once the catalogue loads, press the button to draw an episode at random. Each BBC link comes from a linked entry in the catalogue.</p>
+    <div id="episodeMeta"></div>
+    <a class="episode-link" id="bbcLink" href="https://www.bbc.co.uk/programmes/b006qykl" target="_blank" rel="noopener noreferrer" hidden>Listen / open on BBC ↗</a>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-top:0">Recently picked</h2>
+    <p class="small">Your history is saved locally in this browser. It is not sent to a server.</p>
+    <ol class="history" id="history"><li>No episodes picked yet.</li></ol>
+  </section>
+
+  <details>
+    <summary>About the catalogue and topic filters</summary>
+    <p>This page loads the public “List of In Our Time programmes” catalogue from Wikipedia at runtime, then uses the BBC programme links present in its “Listen again” column. The BBC’s own archive remains the listening destination. The catalogue is not bundled into this file, so the list can be updated without editing the page.</p>
+    <p>Topic labels are inferred from episode titles using transparent keyword rules, not official BBC classifications. “All topics” is the broadest option. Some historic entries may not have a working BBC listening link; those are excluded from the random draw. Browser security or network restrictions may prevent loading the catalogue when opened locally. If that happens, try again online or host the HTML on a static website.</p>
+    <p>Sources: <a href="https://www.bbc.co.uk/programmes/articles/2Dw1c7rxs6DmyK0pMRwpMq1/in-our-time-archive" target="_blank" rel="noopener noreferrer">BBC archive</a> · <a href="https://en.wikipedia.org/wiki/List_of_In_Our_Time_programmes" target="_blank" rel="noopener noreferrer">Episode list and source links</a>.</p>
+  </details>
+  <footer>Independent fan-made tool. Not affiliated with the BBC or Wikipedia. No tracking or analytics.</footer>
+</main>
+<script>
+(() => {
+  const API = 'https://en.wikipedia.org/w/api.php?action=parse&page=List_of_In_Our_Time_programmes&prop=text&format=json&origin=*';
+  const $ = id => document.getElementById(id);
+  const state = { episodes: [], picked: new Set(), history: [] };
+  const STORE = 'iot-randomizer-picked-v1';
+  const clean = s => (s || '').replace(/\[[^\]]*\]/g,'').replace(/\s+/g,' ').trim();
+  function classify(title) {
+    const t = title.toLowerCase();
+    const rules = [
+      ['Science', /\b(science|physics|quantum|atom|molecule|chemistry|biology|evolution|genetic|gene|brain|consciousness|neuroscience|mathematics|maths|number|universe|planet|star\b|astronomy|cosmology|climate|earthquake|volcano|disease|medicine|virus|bacteria|technology|artificial intelligence|computer|cybernetics|energy|gravity|time\b|space\b|nature|animal|plant|tree|ocean|sea\b|geology|fossil|species| Darwin|Einstein|Newton|Turing|relativity|black hole|big bang)\b/],
+      ['History', /\b(history|historical|war\b|battle|empire|roman|greek|athen|sparta|egypt|pharaoh|viking|medieval|reformation|revolution|monarchy|king\b|queen\b|emperor|ottoman|byzant|british empire|world war|holocaust|napoleon|churchill|cleopatra|alexander the great|ancient|dynasty|civilisation|civilization|colonial|slavery|independence|cold war|soviet|invasion|tudor|stuart|norman|crusade)\b/],
+      ['Philosophy', /\b(philosophy|philosopher|plato|aristotle|socrates|kant\b|hegel|nietzsche|wittgenstein|ethics|morality|justice|free will|consciousness|existence|being\b|knowledge|truth\b|reason\b|logic|stoic|existential|political thought|republic\b|utopia|liberty|rights|mind\b|self\b|descartes|confucius|marx|rousseau|hobbes|locke|hume|spinoza)\b/],
+      ['Religion', /\b(religion|religious|christian|christianity|islam|muslim|judaism|jewish|buddh|hindu|god\b|gods\b|theology|bible|quran|koran|jesus|muhammad|prophet|saint\b|monastic|monastery|church\b|prayer|faith\b|myth\b|mythology|angel|devil|heaven|hell\b|reformation|pilgrim|sufi|sikh|shaman)\b/],
+      ['Culture & literature', /\b(literature|literary|poetry|poet\b|poets|novel\b|novelist|shakespeare|dante|dickens|austen|tolstoy|dostoevsky|joyce|woolf|orwell|drama|theatre|theater|opera|music|musical|art\b|artist|painting|painter|sculpture|architecture|film\b|cinema|photography|language|linguistics|storytelling|fairy tale|folklore|romanticism|renaissance|modernism|tragedy|comedy|hamlet|donne|beethoven|mozart|bach\b|van gogh|picasso)\b/],
+      ['Society & politics', /\b(politic|democracy|capitalism|socialism|communism|feminism|feminist|gender|race\b|racism|econom|market|trade\b|law\b|legal|constitution|nation state|nationalism|society|social|education|university|psychology|psychoanalysis|anthropology|sociology|urban|city\b|cities|architecture|work\b|labour|labor|rights\b|revolution|media|press\b|propaganda|intelligence|language|migration|immigration|population|family|marriage|money|poverty|wealth|inequality|liberalism|conservatism|anarchism|utopia|empire)\b/]
+    ];
+    for (const [name,re] of rules) if (re.test(t)) return name;
+    return 'Culture & literature';
+  }
+  function parseCatalogue(html) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const found = new Map();
+    for (const table of doc.querySelectorAll('table.wikitable')) {
+      for (const row of table.querySelectorAll('tr')) {
+        const cells = row.querySelectorAll('td');
+        if (cells.length < 2) continue;
+        const dateCell = cells[0], titleCell = cells[1];
+        const title = clean(titleCell.innerText || titleCell.textContent);
+        const date = clean(dateCell.innerText || dateCell.textContent);
+        if (!title || title.length < 2 || /listen again|title/i.test(title)) continue;
+        const bbc = [...dateCell.querySelectorAll('a[href]')].map(a => {
+          try { const u = new URL(a.href, 'https://en.wikipedia.org'); return /(^|\.)bbc\.co\.uk$/.test(u.hostname) && /\/programmes\//.test(u.pathname) ? u.href : null; } catch { return null; }
+        }).find(Boolean);
+        if (!bbc) continue;
+        const yearMatch = date.match(/\b(19\d{2}|20\d{2})\b/);
+        const year = yearMatch ? Number(yearMatch[1]) : null;
+        const key = bbc.replace(/^http:/,'https:').replace(/\/$/,'');
+        if (!found.has(key)) found.set(key, { title, date, year, url:key, topic:classify(title) });
+      }
+    }
+    return [...found.values()];
+  }
+  function loadHistory() {
+    try { state.history = JSON.parse(localStorage.getItem(STORE) || '[]'); state.picked = new Set(state.history.map(x=>x.url)); } catch { state.history=[]; state.picked=new Set(); }
+  }
+  function saveHistory() { try { localStorage.setItem(STORE, JSON.stringify(state.history.slice(0,1000))); } catch {} }
+  function remainingEpisodes() {
+    let list = state.episodes;
+    const topic = $('topic').value, era = $('era').value, noRepeat = $('noRepeat').checked;
+    if (topic !== 'All') list = list.filter(e=>e.topic===topic);
+    if (era !== 'All') {
+      const [lo,hi] = era.split('-').map(Number);
+      list = list.filter(e=>e.year && e.year>=lo && e.year<=hi);
+    }
+    if (noRepeat) list = list.filter(e=>!state.picked.has(e.url));
+    return list;
+  }
+  function updateCounts() {
+    $('total').textContent = state.episodes.length ? state.episodes.length.toLocaleString() : '—';
+    $('remaining').textContent = state.episodes.length ? remainingEpisodes().length.toLocaleString() : '—';
+    $('pick').disabled = !state.episodes.length || !remainingEpisodes().length;
+    if (state.episodes.length && !remainingEpisodes().length) $('status').textContent = 'No episodes left for these filters. Change filters or reset picked history.';
+  }
+  function renderHistory() {
+    const root=$('history'); root.replaceChildren();
+    if (!state.history.length) { const li=document.createElement('li'); li.textContent='No episodes picked yet.'; root.append(li); return; }
+    state.history.slice(0,12).forEach(e=>{
+      const li=document.createElement('li'), a=document.createElement('a');
+      li.append(document.createTextNode(e.title+' — '+(e.date||'date unknown')+' '));
+      a.href=e.url; a.target='_blank'; a.rel='noopener noreferrer'; a.textContent='BBC link ↗'; li.append(a); root.append(li);
+    });
+  }
+  function pickEpisode() {
+    const list=remainingEpisodes();
+    if (!list.length) { updateCounts(); return; }
+    const episode=list[Math.floor(Math.random()*list.length)];
+    state.picked.add(episode.url);
+    state.history.unshift(episode);
+    saveHistory(); renderHistory(); updateCounts();
+    $('episodeTag').textContent=episode.topic;
+    $('episodeTitle').textContent=episode.title;
+    $('episodeDescription').textContent='A randomly selected programme from the catalogue. Open the BBC programme page to check availability and listen.';
+    $('episodeMeta').textContent=[episode.date, episode.year ? 'Broadcast year '+episode.year : ''].filter(Boolean).join(' · ');
+    $('bbcLink').href=episode.url; $('bbcLink').hidden=false;
+  }
+  $('pick').addEventListener('click',pickEpisode);
+  $('topic').addEventListener('change',updateCounts); $('era').addEventListener('change',updateCounts); $('noRepeat').addEventListener('change',updateCounts);
+  $('reset').addEventListener('click',()=>{state.picked.clear();state.history=[];saveHistory();renderHistory();updateCounts();$('status').textContent='Picked history reset.';});
+  async function init() {
+    loadHistory(); renderHistory();
+    try {
+      const response = await fetch(API, {headers:{'Accept':'application/json'}});
+      if (!response.ok) throw new Error('Catalogue request failed ('+response.status+').');
+      const data = await response.json();
+      if (!data.parse || !data.parse.text || !data.parse.text['*']) throw new Error('The catalogue returned an unexpected response.');
+      state.episodes=parseCatalogue(data.parse.text['*']);
+      if (state.episodes.length < 500) {
+        $('dot').className='dot bad';
+        $('status').textContent='Only '+state.episodes.length+' BBC-linked entries could be parsed. Check the source list or try again later.';
+      } else {
+        $('dot').className='dot ok';
+        $('status').textContent='Catalogue loaded. '+state.episodes.length.toLocaleString()+' distinct entries have BBC programme links.';
+      }
+      updateCounts();
+      if (!state.episodes.length) throw new Error('No BBC-linked entries found.');
+    } catch (err) {
+      $('dot').className='dot bad';
+      $('status').textContent='Could not load the full catalogue: '+err.message;
+      $('episodeDescription').textContent='This page needs an internet connection and access to the Wikipedia API. Try opening it in a browser while online, or use the source links below. It will not substitute a sample list.';
+      $('pick').disabled=true;
+    }
+  }
+  init();
+})();
+</script>
+</body>
+</html>
